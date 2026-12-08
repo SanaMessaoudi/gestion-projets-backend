@@ -43,37 +43,9 @@ pipeline {
             }
         }
 
-        stage('Deploy MySQL') {
+        stage('Deploy with Docker Compose') {
             steps {
-                sh '''
-                    docker network create ${NETWORK} || true
-                    docker rm -f mysql || true
-                    docker run -d --name mysql --network ${NETWORK} \
-                        -e MYSQL_ROOT_PASSWORD=root \
-                        -e MYSQL_DATABASE=${DB_NAME} \
-                        -p 3306:3306 mysql:8
-                    echo "Attente de MySQL..."
-                    for i in $(seq 1 30); do
-                        docker exec mysql mysqladmin ping -h localhost -proot --silent && break
-                        sleep 3
-                    done
-                '''
-            }
-        }
-
-        stage('Deploy Backend') {
-            steps {
-                sh '''
-                    docker stop backend-app || true
-                    docker rm backend-app || true
-                    docker pull ${IMAGE_REMOTE}
-                    docker run -d --name backend-app --network ${NETWORK} \
-                        -p 8089:8080 \
-                        -e SPRING_DATASOURCE_URL="jdbc:mysql://mysql:3306/${DB_NAME}?createDatabaseIfNotExist=true" \
-                        -e SPRING_DATASOURCE_USERNAME=root \
-                        -e SPRING_DATASOURCE_PASSWORD=root \
-                        ${IMAGE_REMOTE}
-                '''
+                sh 'docker-compose up -d'
             }
         }
 
@@ -84,8 +56,11 @@ pipeline {
                         docker logs backend-app 2>&1 | grep -q "Started BackendApplication" && break
                         sleep 3
                     done
+
                     docker ps
                     docker logs backend-app
+
+                    docker logs backend-app 2>&1 | grep -q "Started BackendApplication"
                 '''
             }
         }
